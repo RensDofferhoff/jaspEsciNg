@@ -1,0 +1,39 @@
+Package: jaspEsciNg
+Type: Package
+Title: NEO JASP ESCI Module (R NG SDK)
+Version: 0.1.0
+Authors@R: person("JASP", "Team", email = "info@jasp-stats.org", role = c("aut", "cre"))
+Description: Complete R Next-Generation port of jaspEsci (Describe, Means &
+    Medians estimation, Correlations, Proportions, and Meta-Analysis across all
+    16 analyses in raw and summary data modes) powered by CRAN esci with
+    automatic content-addressed step caching, D11 column-token safety, and
+    native theme-free Vega-Lite v6 estimation and forest plots.
+License: GPL (>= 3)
+Encoding: UTF-8
+Imports:
+    esci,
+    glue,
+    graphics,
+    grDevices,
+    jaspGraphsNg,
+    jaspNg,
+    jaspStatsNg,
+    stats
+Suggests:
+    jsonlite,
+    testthat
+Config/testthat/edition: 3
+Collate:
+    'common.R'
+    'options.R'
+    'plots.R'
+    'describe.R'
+    'means.R'
+    'correlations.R'
+    'proportions.R'
+    'meta.R'
+    'zzz.R'
+Remotes:
+    RensDofferhoff/jaspNg,
+    RensDofferhoff/jaspGraphsNg,
+    RensDofferhoff/jaspStatsNg
