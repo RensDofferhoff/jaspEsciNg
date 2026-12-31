@@ -2,40 +2,28 @@
 # Covers every direct QML control and every `Esci.*` subcomponent control, including
 # dotted axis font names via `alias = "..."` and exact enum values verified by `jasp_check()`.
 
-.ESCI_COLOR_CHOICES <- c(
-  "black", "#00C2F9", "#008DF9", "#009F81", "#FF5AAF", "#9F0162", "#A40122",
-  "#00FCCF", "#FF6E3A", "#FFB2FD", "#8400CD", "#E20134", "#FFC33B", "white", "NA",
-  paste0("gray", seq(0L, 100L, by = 5L))
-)
-
-.ESCI_SHAPE_CHOICES <- c("circle filled", "square filled", "diamond filled", "triangle filled")
-.ESCI_LINETYPE_CHOICES <- c("solid", "dotted", "dotdash", "dashed", "blank")
-
 .merge_opt_fields <- function(...) {
-  parts <- list(...)
   out <- list()
-  for (p in parts) {
+  for (p in list(...)) {
     if (is.null(p) || length(p) == 0L) next
     for (nm in names(p)) {
-      if (!(nm %in% names(out))) {
-        out[[nm]] <- p[[nm]]
-      }
+      if (!(nm %in% names(out))) out[[nm]] <- p[[nm]]
     }
   }
   do.call(jaspNg::jasp_options, out)
 }
 
-.opt_raw_or_summary <- function() {
-  list(
-    switch = jaspNg::opt_enum(c("from_raw", "from_summary"), default = "from_raw")
-  )
+.opt_suffixed <- function(prefix, defaults, fn) {
+  out <- lapply(defaults, function(v) fn(default = v))
+  names(out) <- paste0(prefix, "_", names(defaults))
+  out
 }
 
-.opt_conf_level <- function() {
-  list(
-    conf_level = jaspNg::opt_ci(default = 0.95)
-  )
+.opt_raw_or_summary <- function() {
+  list(switch = jaspNg::opt_enum(c("from_raw", "from_summary"), default = "from_raw"))
 }
+
+.opt_conf_level <- function() list(conf_level = jaspNg::opt_ci(default = 0.95))
 
 .opt_he_options <- function() {
   list(
@@ -104,92 +92,51 @@
   )
 }
 
-.opt_aesthetics_summary_by_group <- function() {
+.opt_summary_interval_aes <- function() {
   list(
-    shape_summary_reference  = jaspNg::opt_string(default = "circle filled"),
-    shape_summary_comparison = jaspNg::opt_string(default = "circle filled"),
-    shape_summary_difference = jaspNg::opt_string(default = "triangle filled"),
-    size_summary_reference   = jaspNg::opt_int(default = 4L),
-    size_summary_comparison  = jaspNg::opt_int(default = 4L),
-    size_summary_difference  = jaspNg::opt_int(default = 4L),
-    color_summary_reference  = jaspNg::opt_string(default = "#008DF9"),
-    color_summary_comparison = jaspNg::opt_string(default = "#009F81"),
-    color_summary_difference = jaspNg::opt_string(default = "black"),
-    fill_summary_reference   = jaspNg::opt_string(default = "#008DF9"),
-    fill_summary_comparison  = jaspNg::opt_string(default = "#009F81"),
-    fill_summary_difference  = jaspNg::opt_string(default = "black"),
-    alpha_summary_reference  = jaspNg::opt_number(default = 0),
-    alpha_summary_comparison = jaspNg::opt_number(default = 0),
-    alpha_summary_difference = jaspNg::opt_number(default = 0)
+    linetype_summary = jaspNg::opt_string(default = "solid"),
+    size_interval    = jaspNg::opt_int(default = 3L),
+    color_interval   = jaspNg::opt_string(default = "black"),
+    alpha_interval   = jaspNg::opt_number(default = 0)
+  )
+}
+
+.opt_linetype_by_group <- function() {
+  .opt_suffixed("linetype_summary", c(reference = "solid", comparison = "solid", difference = "solid"), jaspNg::opt_string)
+}
+
+.opt_aesthetics_summary_by_group <- function() {
+  col3 <- c(reference = "#008DF9", comparison = "#009F81", difference = "black")
+  c(
+    .opt_suffixed("shape_summary", c(reference = "circle filled", comparison = "circle filled", difference = "triangle filled"), jaspNg::opt_string),
+    .opt_suffixed("size_summary",  c(reference = 4L, comparison = 4L, difference = 4L), jaspNg::opt_int),
+    .opt_suffixed("color_summary", col3, jaspNg::opt_string),
+    .opt_suffixed("fill_summary",  col3, jaspNg::opt_string),
+    .opt_suffixed("alpha_summary", c(reference = 0, comparison = 0, difference = 0), jaspNg::opt_number)
   )
 }
 
 .opt_aesthetics_all <- function() {
-  list(
-    shape_summary_reference     = jaspNg::opt_string(default = "circle filled"),
-    shape_summary_comparison    = jaspNg::opt_string(default = "circle filled"),
-    shape_summary_difference    = jaspNg::opt_string(default = "triangle filled"),
-    shape_summary_unused        = jaspNg::opt_string(default = "circle filled"),
-    size_summary_reference      = jaspNg::opt_int(default = 4L),
-    size_summary_comparison     = jaspNg::opt_int(default = 4L),
-    size_summary_difference     = jaspNg::opt_int(default = 4L),
-    size_summary_unused         = jaspNg::opt_int(default = 4L),
-    color_summary_reference     = jaspNg::opt_string(default = "#008DF9"),
-    color_summary_comparison    = jaspNg::opt_string(default = "#009F81"),
-    color_summary_difference    = jaspNg::opt_string(default = "black"),
-    color_summary_unused        = jaspNg::opt_string(default = "gray50"),
-    fill_summary_reference      = jaspNg::opt_string(default = "#008DF9"),
-    fill_summary_comparison     = jaspNg::opt_string(default = "#009F81"),
-    fill_summary_difference     = jaspNg::opt_string(default = "black"),
-    fill_summary_unused         = jaspNg::opt_string(default = "gray50"),
-    alpha_summary_reference     = jaspNg::opt_number(default = 0),
-    alpha_summary_comparison    = jaspNg::opt_number(default = 0),
-    alpha_summary_difference    = jaspNg::opt_number(default = 0),
-    alpha_summary_unused        = jaspNg::opt_number(default = 0),
-    linetype_summary_reference  = jaspNg::opt_string(default = "solid"),
-    linetype_summary_comparison = jaspNg::opt_string(default = "solid"),
-    linetype_summary_difference = jaspNg::opt_string(default = "solid"),
-    linetype_summary_unused     = jaspNg::opt_string(default = "solid"),
-    size_interval_reference     = jaspNg::opt_number(default = 3),
-    size_interval_comparison    = jaspNg::opt_number(default = 3),
-    size_interval_difference    = jaspNg::opt_number(default = 3),
-    size_interval_unused        = jaspNg::opt_number(default = 3),
-    color_interval_reference    = jaspNg::opt_string(default = "black"),
-    color_interval_comparison   = jaspNg::opt_string(default = "black"),
-    color_interval_difference   = jaspNg::opt_string(default = "black"),
-    color_interval_unused       = jaspNg::opt_string(default = "gray50"),
-    alpha_interval_reference    = jaspNg::opt_number(default = 0),
-    alpha_interval_comparison   = jaspNg::opt_number(default = 0),
-    alpha_interval_difference   = jaspNg::opt_number(default = 0),
-    alpha_interval_unused       = jaspNg::opt_number(default = 0),
-    fill_error_reference        = jaspNg::opt_string(default = "#008DF9"),
-    fill_error_comparison       = jaspNg::opt_string(default = "#009F81"),
-    fill_error_difference       = jaspNg::opt_string(default = "black"),
-    fill_error_unused           = jaspNg::opt_string(default = "gray50"),
-    alpha_error_reference       = jaspNg::opt_number(default = 0),
-    alpha_error_comparison      = jaspNg::opt_number(default = 0),
-    alpha_error_difference      = jaspNg::opt_number(default = 0),
-    alpha_error_unused          = jaspNg::opt_number(default = 0),
-    shape_raw_reference         = jaspNg::opt_string(default = "circle filled"),
-    shape_raw_comparison        = jaspNg::opt_string(default = "circle filled"),
-    shape_raw_difference        = jaspNg::opt_string(default = "circle filled"),
-    shape_raw_unused            = jaspNg::opt_string(default = "circle filled"),
-    size_raw_reference          = jaspNg::opt_int(default = 2L),
-    size_raw_comparison         = jaspNg::opt_int(default = 2L),
-    size_raw_difference         = jaspNg::opt_int(default = 2L),
-    size_raw_unused             = jaspNg::opt_int(default = 1L),
-    color_raw_reference         = jaspNg::opt_string(default = "#008DF9"),
-    color_raw_comparison        = jaspNg::opt_string(default = "#009F81"),
-    color_raw_difference        = jaspNg::opt_string(default = "black"),
-    color_raw_unused            = jaspNg::opt_string(default = "gray50"),
-    fill_raw_reference          = jaspNg::opt_string(default = "#008DF9"),
-    fill_raw_comparison         = jaspNg::opt_string(default = "#009F81"),
-    fill_raw_difference         = jaspNg::opt_string(default = "black"),
-    fill_raw_unused             = jaspNg::opt_string(default = "gray50"),
-    alpha_raw_reference         = jaspNg::opt_number(default = 0),
-    alpha_raw_comparison        = jaspNg::opt_number(default = 0),
-    alpha_raw_difference        = jaspNg::opt_number(default = 0),
-    alpha_raw_unused            = jaspNg::opt_number(default = 0)
+  col4 <- c(reference = "#008DF9", comparison = "#009F81", difference = "black", unused = "gray50")
+  blk4 <- c(reference = "black", comparison = "black", difference = "black", unused = "gray50")
+  z4   <- c(reference = 0, comparison = 0, difference = 0, unused = 0)
+  c(
+    .opt_suffixed("shape_summary",    c(reference = "circle filled", comparison = "circle filled", difference = "triangle filled", unused = "circle filled"), jaspNg::opt_string),
+    .opt_suffixed("size_summary",     c(reference = 4L, comparison = 4L, difference = 4L, unused = 4L), jaspNg::opt_int),
+    .opt_suffixed("color_summary",    col4, jaspNg::opt_string),
+    .opt_suffixed("fill_summary",     col4, jaspNg::opt_string),
+    .opt_suffixed("alpha_summary",    z4, jaspNg::opt_number),
+    .opt_suffixed("linetype_summary", c(reference = "solid", comparison = "solid", difference = "solid", unused = "solid"), jaspNg::opt_string),
+    .opt_suffixed("size_interval",    c(reference = 3, comparison = 3, difference = 3, unused = 3), jaspNg::opt_number),
+    .opt_suffixed("color_interval",   blk4, jaspNg::opt_string),
+    .opt_suffixed("alpha_interval",   z4, jaspNg::opt_number),
+    .opt_suffixed("fill_error",       col4, jaspNg::opt_string),
+    .opt_suffixed("alpha_error",      z4, jaspNg::opt_number),
+    .opt_suffixed("shape_raw",        c(reference = "circle filled", comparison = "circle filled", difference = "circle filled", unused = "circle filled"), jaspNg::opt_string),
+    .opt_suffixed("size_raw",         c(reference = 2L, comparison = 2L, difference = 2L, unused = 1L), jaspNg::opt_int),
+    .opt_suffixed("color_raw",        col4, jaspNg::opt_string),
+    .opt_suffixed("fill_raw",         col4, jaspNg::opt_string),
+    .opt_suffixed("alpha_raw",        z4, jaspNg::opt_number)
   )
 }
 
@@ -217,51 +164,37 @@
 }
 
 .opt_meta_aesthetics <- function() {
+  raw3 <- c(reference = "#008DF9", comparison = "#009F81", unused = "gray50")
+  sum4 <- c(overall = "black", reference = "#008DF9", comparison = "#009F81", unused = "gray50")
+  z4   <- c(reference = 0, comparison = 0, difference = 0, unused = 0)
+  c(
+    .opt_suffixed("shape_raw",      c(reference = "square filled", comparison = "square filled", unused = "square filled"), jaspNg::opt_string),
+    list(shape_summary_difference    = jaspNg::opt_string(default = "triangle filled")),
+    .opt_suffixed("color_raw",      raw3, jaspNg::opt_string),
+    list(color_summary_difference    = jaspNg::opt_string(default = "black")),
+    .opt_suffixed("fill_raw",       raw3, jaspNg::opt_string),
+    list(fill_summary_difference     = jaspNg::opt_string(default = "black")),
+    .opt_suffixed("alpha_raw",      c(reference = 0, comparison = 0, unused = 0), jaspNg::opt_number),
+    list(alpha_summary_difference    = jaspNg::opt_number(default = 0)),
+    .opt_suffixed("linetype_raw",   c(reference = "solid", comparison = "solid", unused = "solid"), jaspNg::opt_string),
+    list(linetype_summary_difference = jaspNg::opt_string(default = "solid")),
+    .opt_suffixed("size_interval",  c(reference = 0.50, comparison = 0.50, difference = 0.50, unused = 0.50), jaspNg::opt_number),
+    .opt_suffixed("color_interval", c(reference = "black", comparison = "black", difference = "black", unused = "gray50"), jaspNg::opt_string),
+    .opt_suffixed("alpha_interval", z4, jaspNg::opt_number),
+    .opt_suffixed("color_summary",  sum4, jaspNg::opt_string),
+    .opt_suffixed("fill_summary",   sum4, jaspNg::opt_string),
+    .opt_suffixed("alpha_summary",  c(overall = 0, reference = 0, comparison = 0, unused = 0), jaspNg::opt_number)
+  )
+}
+
+.opt_meta_common <- function(re_choices = c("random_effects", "fixed_effects")) {
   list(
-    shape_raw_reference         = jaspNg::opt_string(default = "square filled"),
-    shape_raw_comparison        = jaspNg::opt_string(default = "square filled"),
-    shape_summary_difference    = jaspNg::opt_string(default = "triangle filled"),
-    shape_raw_unused            = jaspNg::opt_string(default = "square filled"),
-    color_raw_reference         = jaspNg::opt_string(default = "#008DF9"),
-    color_raw_comparison        = jaspNg::opt_string(default = "#009F81"),
-    color_summary_difference    = jaspNg::opt_string(default = "black"),
-    color_raw_unused            = jaspNg::opt_string(default = "gray50"),
-    fill_raw_reference          = jaspNg::opt_string(default = "#008DF9"),
-    fill_raw_comparison         = jaspNg::opt_string(default = "#009F81"),
-    fill_summary_difference     = jaspNg::opt_string(default = "black"),
-    fill_raw_unused             = jaspNg::opt_string(default = "gray50"),
-    alpha_raw_reference         = jaspNg::opt_number(default = 0),
-    alpha_raw_comparison        = jaspNg::opt_number(default = 0),
-    alpha_summary_difference    = jaspNg::opt_number(default = 0),
-    alpha_raw_unused            = jaspNg::opt_number(default = 0),
-    linetype_raw_reference      = jaspNg::opt_string(default = "solid"),
-    linetype_raw_comparison     = jaspNg::opt_string(default = "solid"),
-    linetype_summary_difference = jaspNg::opt_string(default = "solid"),
-    linetype_raw_unused         = jaspNg::opt_string(default = "solid"),
-    size_interval_reference     = jaspNg::opt_number(default = 0.50),
-    size_interval_comparison    = jaspNg::opt_number(default = 0.50),
-    size_interval_difference    = jaspNg::opt_number(default = 0.50),
-    size_interval_unused        = jaspNg::opt_number(default = 0.50),
-    color_interval_reference    = jaspNg::opt_string(default = "black"),
-    color_interval_comparison   = jaspNg::opt_string(default = "black"),
-    color_interval_difference   = jaspNg::opt_string(default = "black"),
-    color_interval_unused       = jaspNg::opt_string(default = "gray50"),
-    alpha_interval_reference    = jaspNg::opt_number(default = 0),
-    alpha_interval_comparison   = jaspNg::opt_number(default = 0),
-    alpha_interval_difference   = jaspNg::opt_number(default = 0),
-    alpha_interval_unused       = jaspNg::opt_number(default = 0),
-    color_summary_overall       = jaspNg::opt_string(default = "black"),
-    fill_summary_overall        = jaspNg::opt_string(default = "black"),
-    alpha_summary_overall       = jaspNg::opt_number(default = 0),
-    color_summary_reference     = jaspNg::opt_string(default = "#008DF9"),
-    fill_summary_reference      = jaspNg::opt_string(default = "#008DF9"),
-    alpha_summary_reference     = jaspNg::opt_number(default = 0),
-    color_summary_comparison    = jaspNg::opt_string(default = "#009F81"),
-    fill_summary_comparison     = jaspNg::opt_string(default = "#009F81"),
-    alpha_summary_comparison    = jaspNg::opt_number(default = 0),
-    color_summary_unused        = jaspNg::opt_string(default = "gray50"),
-    fill_summary_unused         = jaspNg::opt_string(default = "gray50"),
-    alpha_summary_unused        = jaspNg::opt_number(default = 0)
+    labels         = jaspNg::opt_var(default = NULL),
+    moderator      = jaspNg::opt_var(default = NULL),
+    effect_label   = jaspNg::opt_string(default = "My effect"),
+    random_effects = jaspNg::opt_enum(re_choices, default = "random_effects"),
+    show_details   = jaspNg::opt_bool(default = FALSE),
+    include_PIs    = jaspNg::opt_bool(default = FALSE)
   )
 }
 
@@ -298,10 +231,6 @@ MdiffOneOptions <- .merge_opt_fields(
     effect_size           = jaspNg::opt_enum(c("mean", "median"), default = "mean"),
     show_details          = jaspNg::opt_bool(default = FALSE),
     show_calculations     = jaspNg::opt_bool(default = FALSE),
-    linetype_summary      = jaspNg::opt_string(default = "solid"),
-    size_interval         = jaspNg::opt_int(default = 3L),
-    color_interval        = jaspNg::opt_string(default = "black"),
-    alpha_interval        = jaspNg::opt_number(default = 0),
     fill_error            = jaspNg::opt_string(default = "#008DF9"),
     alpha_error           = jaspNg::opt_number(default = 0),
     shape_raw             = jaspNg::opt_string(default = "circle filled"),
@@ -310,6 +239,7 @@ MdiffOneOptions <- .merge_opt_fields(
     fill_raw              = jaspNg::opt_string(default = "#008DF9"),
     alpha_raw             = jaspNg::opt_number(default = 0)
   ),
+  .opt_summary_interval_aes(),
   .opt_raw_or_summary(),
   .opt_conf_level(),
   .opt_figure_options(),
@@ -479,24 +409,13 @@ EstimateROptions <- .merge_opt_fields(
     sp_alpha_PI_reference          = jaspNg::opt_number(default = 0),
     sp_alpha_residual_reference    = jaspNg::opt_number(default = 0),
     sp_prediction_label            = jaspNg::opt_int(default = 5L),
-    sp_prediction_color            = jaspNg::opt_string(default = "#E20134"),
-    sp_linetype_ref                = jaspNg::opt_string(default = "dashed"),
-    sp_linetype_PI                 = jaspNg::opt_string(default = "solid"),
-    sp_linetype_CI                 = jaspNg::opt_string(default = "solid"),
-    sp_size_ref                    = jaspNg::opt_int(default = 1L),
-    sp_size_PI                     = jaspNg::opt_int(default = 2L),
-    sp_size_CI                     = jaspNg::opt_int(default = 4L),
-    sp_color_ref                   = jaspNg::opt_string(default = "black"),
-    sp_color_PI                    = jaspNg::opt_string(default = "#E20134"),
-    sp_color_CI                    = jaspNg::opt_string(default = "#008DF9"),
-    sp_alpha_ref                   = jaspNg::opt_number(default = 0),
-    sp_alpha_PI                    = jaspNg::opt_number(default = 0),
-    sp_alpha_CI                    = jaspNg::opt_number(default = 0),
-    linetype_summary               = jaspNg::opt_string(default = "solid"),
-    size_interval                  = jaspNg::opt_int(default = 3L),
-    color_interval                 = jaspNg::opt_string(default = "black"),
-    alpha_interval                 = jaspNg::opt_number(default = 0)
+    sp_prediction_color            = jaspNg::opt_string(default = "#E20134")
   ),
+  .opt_suffixed("sp_linetype", c(ref = "dashed", PI = "solid", CI = "solid"), jaspNg::opt_string),
+  .opt_suffixed("sp_size",     c(ref = 1L, PI = 2L, CI = 4L), jaspNg::opt_int),
+  .opt_suffixed("sp_color",    c(ref = "black", PI = "#E20134", CI = "#008DF9"), jaspNg::opt_string),
+  .opt_suffixed("sp_alpha",    c(ref = 0, PI = 0, CI = 0), jaspNg::opt_number),
+  .opt_summary_interval_aes(),
   .opt_raw_or_summary(),
   .opt_conf_level(),
   .opt_scatterplot_options(),
@@ -507,52 +426,37 @@ EstimateROptions <- .merge_opt_fields(
 
 EstimateRdiffTwoOptions <- .merge_opt_fields(
   list(
-    x                              = jaspNg::opt_var(default = NULL),
-    y                              = jaspNg::opt_var(default = NULL),
-    grouping_variable              = jaspNg::opt_var(default = NULL),
-    reference_level_name           = jaspNg::opt_string(default = ""),
-    comparison_level_name          = jaspNg::opt_string(default = ""),
-    reference_r                    = jaspNg::opt_number(default = 0.5),
-    comparison_r                   = jaspNg::opt_number(default = 0.75),
-    reference_n                    = jaspNg::opt_int(default = 20L),
-    comparison_n                   = jaspNg::opt_int(default = 20L),
-    x_variable_name                = jaspNg::opt_string(default = ""),
-    y_variable_name                = jaspNg::opt_string(default = ""),
-    grouping_variable_name         = jaspNg::opt_string(default = ""),
-    summary_dirty                  = jaspNg::opt_bool(default = FALSE),
-    show_details                   = jaspNg::opt_bool(default = FALSE),
-    show_line                      = jaspNg::opt_bool(default = FALSE),
-    show_line_CI                   = jaspNg::opt_bool(default = FALSE),
-    show_PI                        = jaspNg::opt_bool(default = FALSE),
-    show_residuals                 = jaspNg::opt_bool(default = FALSE),
-    predict_from_x                 = jaspNg::opt_string(default = ""),
-    sp_shape_raw_reference         = jaspNg::opt_string(default = "circle filled"),
-    sp_shape_raw_comparison        = jaspNg::opt_string(default = "circle filled"),
-    shape_raw_unused               = jaspNg::opt_string(default = "circle filled"),
-    sp_size_raw_reference          = jaspNg::opt_int(default = 3L),
-    sp_size_raw_comparison         = jaspNg::opt_int(default = 3L),
-    sp_size_raw_unused             = jaspNg::opt_int(default = 2L),
-    sp_color_raw_reference         = jaspNg::opt_string(default = "#008DF9"),
-    sp_color_raw_comparison        = jaspNg::opt_string(default = "#009F81"),
-    sp_color_raw_unused            = jaspNg::opt_string(default = "gray50"),
-    sp_fill_raw_reference          = jaspNg::opt_string(default = "#008DF9"),
-    sp_fill_raw_comparison         = jaspNg::opt_string(default = "#009F81"),
-    sp_fill_raw_unused             = jaspNg::opt_string(default = "gray50"),
-    sp_alpha_raw_reference         = jaspNg::opt_number(default = 75),
-    sp_alpha_raw_comparison        = jaspNg::opt_number(default = 75),
-    sp_alpha_raw_unused            = jaspNg::opt_number(default = 75),
-    sp_linetype_summary_reference  = jaspNg::opt_string(default = "solid"),
-    sp_linetype_summary_comparison = jaspNg::opt_string(default = "solid"),
-    sp_size_summary_reference      = jaspNg::opt_int(default = 2L),
-    sp_size_summary_comparison     = jaspNg::opt_int(default = 2L),
-    sp_color_summary_reference     = jaspNg::opt_string(default = "#008DF9"),
-    sp_color_summary_comparison    = jaspNg::opt_string(default = "#009F81"),
-    sp_alpha_summary_reference     = jaspNg::opt_number(default = 75),
-    sp_alpha_summary_comparison    = jaspNg::opt_number(default = 75),
-    linetype_summary_reference     = jaspNg::opt_string(default = "solid"),
-    linetype_summary_comparison    = jaspNg::opt_string(default = "solid"),
-    linetype_summary_difference    = jaspNg::opt_string(default = "solid")
+    x                      = jaspNg::opt_var(default = NULL),
+    y                      = jaspNg::opt_var(default = NULL),
+    grouping_variable      = jaspNg::opt_var(default = NULL),
+    reference_level_name   = jaspNg::opt_string(default = ""),
+    comparison_level_name  = jaspNg::opt_string(default = ""),
+    reference_r            = jaspNg::opt_number(default = 0.5),
+    comparison_r           = jaspNg::opt_number(default = 0.75),
+    reference_n            = jaspNg::opt_int(default = 20L),
+    comparison_n           = jaspNg::opt_int(default = 20L),
+    x_variable_name        = jaspNg::opt_string(default = ""),
+    y_variable_name        = jaspNg::opt_string(default = ""),
+    grouping_variable_name = jaspNg::opt_string(default = ""),
+    summary_dirty          = jaspNg::opt_bool(default = FALSE),
+    show_details           = jaspNg::opt_bool(default = FALSE),
+    show_line              = jaspNg::opt_bool(default = FALSE),
+    show_line_CI           = jaspNg::opt_bool(default = FALSE),
+    show_PI                = jaspNg::opt_bool(default = FALSE),
+    show_residuals         = jaspNg::opt_bool(default = FALSE),
+    predict_from_x         = jaspNg::opt_string(default = ""),
+    shape_raw_unused       = jaspNg::opt_string(default = "circle filled")
   ),
+  .opt_suffixed("sp_shape_raw",        c(reference = "circle filled", comparison = "circle filled"), jaspNg::opt_string),
+  .opt_suffixed("sp_size_raw",         c(reference = 3L, comparison = 3L, unused = 2L), jaspNg::opt_int),
+  .opt_suffixed("sp_color_raw",        c(reference = "#008DF9", comparison = "#009F81", unused = "gray50"), jaspNg::opt_string),
+  .opt_suffixed("sp_fill_raw",         c(reference = "#008DF9", comparison = "#009F81", unused = "gray50"), jaspNg::opt_string),
+  .opt_suffixed("sp_alpha_raw",        c(reference = 75, comparison = 75, unused = 75), jaspNg::opt_number),
+  .opt_suffixed("sp_linetype_summary", c(reference = "solid", comparison = "solid"), jaspNg::opt_string),
+  .opt_suffixed("sp_size_summary",     c(reference = 2L, comparison = 2L), jaspNg::opt_int),
+  .opt_suffixed("sp_color_summary",    c(reference = "#008DF9", comparison = "#009F81"), jaspNg::opt_string),
+  .opt_suffixed("sp_alpha_summary",    c(reference = 75, comparison = 75), jaspNg::opt_number),
+  .opt_linetype_by_group(),
   .opt_raw_or_summary(),
   .opt_conf_level(),
   .opt_scatterplot_options(),
@@ -586,29 +490,27 @@ PdiffOneOptions <- .merge_opt_fields(
 
 PdiffTwoOptions <- .merge_opt_fields(
   list(
-    outcome_variable            = jaspNg::opt_vars(default = character(0)),
-    grouping_variable           = jaspNg::opt_var(default = NULL),
-    grouping_variable_name      = jaspNg::opt_string(default = ""),
-    outcome_variable_name       = jaspNg::opt_string(default = ""),
-    grouping_variable_level1    = jaspNg::opt_string(default = ""),
-    grouping_variable_level2    = jaspNg::opt_string(default = ""),
-    case_label                  = jaspNg::opt_string(default = "Sick"),
-    reference_cases             = jaspNg::opt_int(default = 20L),
-    comparison_cases            = jaspNg::opt_int(default = 40L),
-    not_case_label              = jaspNg::opt_string(default = "Well"),
-    reference_not_cases         = jaspNg::opt_int(default = 80L),
-    comparison_not_cases        = jaspNg::opt_int(default = 60L),
-    summary_dirty               = jaspNg::opt_bool(default = FALSE),
-    count_NA                    = jaspNg::opt_bool(default = FALSE),
-    show_details                = jaspNg::opt_bool(default = FALSE),
-    show_ratio                  = jaspNg::opt_bool(default = FALSE),
-    show_phi                    = jaspNg::opt_bool(default = FALSE),
-    show_chi_square             = jaspNg::opt_bool(default = FALSE),
-    chi_table_option            = jaspNg::opt_enum(c("observed", "expected", "both"), default = "both"),
-    linetype_summary_reference  = jaspNg::opt_string(default = "solid"),
-    linetype_summary_comparison = jaspNg::opt_string(default = "solid"),
-    linetype_summary_difference = jaspNg::opt_string(default = "solid")
+    outcome_variable         = jaspNg::opt_vars(default = character(0)),
+    grouping_variable        = jaspNg::opt_var(default = NULL),
+    grouping_variable_name   = jaspNg::opt_string(default = ""),
+    outcome_variable_name    = jaspNg::opt_string(default = ""),
+    grouping_variable_level1 = jaspNg::opt_string(default = ""),
+    grouping_variable_level2 = jaspNg::opt_string(default = ""),
+    case_label               = jaspNg::opt_string(default = "Sick"),
+    reference_cases          = jaspNg::opt_int(default = 20L),
+    comparison_cases         = jaspNg::opt_int(default = 40L),
+    not_case_label           = jaspNg::opt_string(default = "Well"),
+    reference_not_cases      = jaspNg::opt_int(default = 80L),
+    comparison_not_cases     = jaspNg::opt_int(default = 60L),
+    summary_dirty            = jaspNg::opt_bool(default = FALSE),
+    count_NA                 = jaspNg::opt_bool(default = FALSE),
+    show_details             = jaspNg::opt_bool(default = FALSE),
+    show_ratio               = jaspNg::opt_bool(default = FALSE),
+    show_phi                 = jaspNg::opt_bool(default = FALSE),
+    show_chi_square          = jaspNg::opt_bool(default = FALSE),
+    chi_table_option         = jaspNg::opt_enum(c("observed", "expected", "both"), default = "both")
   ),
+  .opt_linetype_by_group(),
   .opt_raw_or_summary(),
   .opt_conf_level(),
   .opt_figure_options(default_width = 500L, default_height = 400L),
@@ -618,22 +520,20 @@ PdiffTwoOptions <- .merge_opt_fields(
 
 PdiffPairedOptions <- .merge_opt_fields(
   list(
-    reference_measure           = jaspNg::opt_var(default = NULL),
-    comparison_measure          = jaspNg::opt_var(default = NULL),
-    comparison_measure_name     = jaspNg::opt_string(default = ""),
-    reference_measure_name      = jaspNg::opt_string(default = ""),
-    case_label                  = jaspNg::opt_string(default = "Sick"),
-    not_case_label              = jaspNg::opt_string(default = "Well"),
-    cases_consistent            = jaspNg::opt_int(default = 18L),
-    cases_inconsistent          = jaspNg::opt_int(default = 4L),
-    not_cases_inconsistent      = jaspNg::opt_int(default = 12L),
-    not_cases_consistent        = jaspNg::opt_int(default = 5L),
-    summary_dirty               = jaspNg::opt_bool(default = FALSE),
-    show_details                = jaspNg::opt_bool(default = FALSE),
-    linetype_summary_reference  = jaspNg::opt_string(default = "solid"),
-    linetype_summary_comparison = jaspNg::opt_string(default = "solid"),
-    linetype_summary_difference = jaspNg::opt_string(default = "solid")
+    reference_measure       = jaspNg::opt_var(default = NULL),
+    comparison_measure      = jaspNg::opt_var(default = NULL),
+    comparison_measure_name = jaspNg::opt_string(default = ""),
+    reference_measure_name  = jaspNg::opt_string(default = ""),
+    case_label              = jaspNg::opt_string(default = "Sick"),
+    not_case_label          = jaspNg::opt_string(default = "Well"),
+    cases_consistent        = jaspNg::opt_int(default = 18L),
+    cases_inconsistent      = jaspNg::opt_int(default = 4L),
+    not_cases_inconsistent  = jaspNg::opt_int(default = 12L),
+    not_cases_consistent    = jaspNg::opt_int(default = 5L),
+    summary_dirty           = jaspNg::opt_bool(default = FALSE),
+    show_details            = jaspNg::opt_bool(default = FALSE)
   ),
+  .opt_linetype_by_group(),
   .opt_raw_or_summary(),
   .opt_conf_level(),
   .opt_figure_options(default_width = 500L, default_height = 400L),
@@ -649,15 +549,10 @@ MetaMeanOptions <- .merge_opt_fields(
     means                = jaspNg::opt_var(default = NULL),
     sds                  = jaspNg::opt_var(default = NULL),
     ns                   = jaspNg::opt_var(default = NULL),
-    labels               = jaspNg::opt_var(default = NULL),
-    moderator            = jaspNg::opt_var(default = NULL),
-    effect_label         = jaspNg::opt_string(default = "My effect"),
     reference_mean       = jaspNg::opt_string(default = ""),
-    reported_effect_size = jaspNg::opt_enum(c("mean_difference", "smd_unbiased"), default = "mean_difference"),
-    random_effects       = jaspNg::opt_enum(c("random_effects", "fixed_effects", "compare"), default = "random_effects"),
-    show_details         = jaspNg::opt_bool(default = FALSE),
-    include_PIs          = jaspNg::opt_bool(default = FALSE)
+    reported_effect_size = jaspNg::opt_enum(c("mean_difference", "smd_unbiased"), default = "mean_difference")
   ),
+  .opt_meta_common(c("random_effects", "fixed_effects", "compare")),
   .opt_conf_level(),
   .opt_meta_figure_options(),
   .opt_meta_aesthetics()
@@ -673,47 +568,26 @@ MetaMdiffTwoOptions <- .merge_opt_fields(
     comparison_sds        = jaspNg::opt_var(default = NULL),
     comparison_ns         = jaspNg::opt_var(default = NULL),
     r                     = jaspNg::opt_var(default = NULL),
-    labels                = jaspNg::opt_var(default = NULL),
-    moderator             = jaspNg::opt_var(default = NULL),
-    effect_label          = jaspNg::opt_string(default = "My effect"),
     reported_effect_size  = jaspNg::opt_enum(c("mean_difference", "smd_unbiased"), default = "mean_difference"),
-    assume_equal_variance = jaspNg::opt_bool(default = TRUE),
-    random_effects        = jaspNg::opt_enum(c("random_effects", "fixed_effects", "compare"), default = "random_effects"),
-    show_details          = jaspNg::opt_bool(default = FALSE),
-    include_PIs           = jaspNg::opt_bool(default = FALSE)
+    assume_equal_variance = jaspNg::opt_bool(default = TRUE)
   ),
+  .opt_meta_common(c("random_effects", "fixed_effects", "compare")),
   .opt_conf_level(),
   .opt_meta_figure_options(),
   .opt_meta_aesthetics()
 )
 
 MetaROptions <- .merge_opt_fields(
-  list(
-    rs             = jaspNg::opt_var(default = NULL),
-    ns             = jaspNg::opt_var(default = NULL),
-    labels         = jaspNg::opt_var(default = NULL),
-    moderator      = jaspNg::opt_var(default = NULL),
-    effect_label   = jaspNg::opt_string(default = "My effect"),
-    random_effects = jaspNg::opt_enum(c("random_effects", "fixed_effects"), default = "random_effects"),
-    show_details   = jaspNg::opt_bool(default = FALSE),
-    include_PIs    = jaspNg::opt_bool(default = FALSE)
-  ),
+  list(rs = jaspNg::opt_var(default = NULL), ns = jaspNg::opt_var(default = NULL)),
+  .opt_meta_common(),
   .opt_conf_level(),
   .opt_meta_figure_options(),
   .opt_meta_aesthetics()
 )
 
 MetaProportionOptions <- .merge_opt_fields(
-  list(
-    cases          = jaspNg::opt_var(default = NULL),
-    ns             = jaspNg::opt_var(default = NULL),
-    labels         = jaspNg::opt_var(default = NULL),
-    moderator      = jaspNg::opt_var(default = NULL),
-    effect_label   = jaspNg::opt_string(default = "My effect"),
-    random_effects = jaspNg::opt_enum(c("random_effects", "fixed_effects"), default = "random_effects"),
-    show_details   = jaspNg::opt_bool(default = FALSE),
-    include_PIs    = jaspNg::opt_bool(default = FALSE)
-  ),
+  list(cases = jaspNg::opt_var(default = NULL), ns = jaspNg::opt_var(default = NULL)),
+  .opt_meta_common(),
   .opt_conf_level(),
   .opt_meta_figure_options(),
   .opt_meta_aesthetics()
@@ -725,14 +599,9 @@ MetaPdiffTwoOptions <- .merge_opt_fields(
     reference_ns         = jaspNg::opt_var(default = NULL),
     comparison_cases     = jaspNg::opt_var(default = NULL),
     comparison_ns        = jaspNg::opt_var(default = NULL),
-    labels               = jaspNg::opt_var(default = NULL),
-    moderator            = jaspNg::opt_var(default = NULL),
-    effect_label         = jaspNg::opt_string(default = "My effect"),
-    reported_effect_size = jaspNg::opt_enum(c("RD", "RR", "OR", "AS", "PETO"), default = "RD"),
-    random_effects       = jaspNg::opt_enum(c("random_effects", "fixed_effects"), default = "random_effects"),
-    show_details         = jaspNg::opt_bool(default = FALSE),
-    include_PIs          = jaspNg::opt_bool(default = FALSE)
+    reported_effect_size = jaspNg::opt_enum(c("RD", "RR", "OR", "AS", "PETO"), default = "RD")
   ),
+  .opt_meta_common(),
   .opt_conf_level(),
   .opt_meta_figure_options(),
   .opt_meta_aesthetics()

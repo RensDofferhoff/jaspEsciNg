@@ -12,9 +12,6 @@ License: GPL (>= 3)
 Encoding: UTF-8
 Imports:
     esci,
-    glue,
-    graphics,
-    grDevices,
     jaspGraphsNg,
     jaspNg,
     jaspStatsNg,
