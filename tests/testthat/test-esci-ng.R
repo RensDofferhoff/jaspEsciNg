@@ -664,7 +664,17 @@ testthat::test_that("Layer 1/3: jasp_estimate_pdiff_one, pdiff_two & pdiff_paire
   )
   .record_plots(res_p2, "pdiff_two_raw", expect_legend = TRUE)
   testthat::expect_equal(res_p2$table("es_proportion_difference")$rows[[3L]]$effect_size, ref_p2$es_proportion_difference$effect_size[3L], tolerance = 1e-10)
-  testthat::expect_equal(res_p2$table("es_odds_ratio")$rows[[1L]]$effect_size, ref_p2$es_odds_ratio$effect_size[1L], tolerance = 1e-10)
+  # True Haldane-Anscombe Odds Ratio via statpsych::ci.oddsratio(cases, ns - cases),
+  # bypassing CRAN esci 1.0.10 bug that passed total ns instead of ns - cases.
+  c_ref_p2  <- sum(df[["Group A"]] == "Control" & df[["Outcome Bin"]] == "Improved")
+  nc_ref_p2 <- sum(df[["Group A"]] == "Control" & df[["Outcome Bin"]] != "Improved")
+  c_cmp_p2  <- sum(df[["Group A"]] == "Treated" & df[["Outcome Bin"]] == "Improved")
+  nc_cmp_p2 <- sum(df[["Group A"]] == "Treated" & df[["Outcome Bin"]] != "Improved")
+  exp_or_p2 <- as.data.frame(statpsych::ci.oddsratio(0.05, f00 = c_cmp_p2, f01 = c_ref_p2, f10 = nc_cmp_p2, f11 = nc_ref_p2))
+  or_row_p2 <- res_p2$table("es_odds_ratio")$rows[[1L]]
+  testthat::expect_equal(or_row_p2$effect_size, exp_or_p2$Estimate[1L], tolerance = 1e-12)
+  testthat::expect_equal(or_row_p2$LL, exp_or_p2$LL[1L], tolerance = 1e-12)
+  testthat::expect_equal(or_row_p2$UL, exp_or_p2$UL[1L], tolerance = 1e-12)
   testthat::expect_equal(res_p2$table("es_phi")$rows[[1L]]$effect_size, ref_p2$es_phi$effect_size[1L], tolerance = 1e-10)
   testthat::expect_true("chi_square" %in% res_p2$node_ids)
 
@@ -676,6 +686,10 @@ testthat::test_that("Layer 1/3: jasp_estimate_pdiff_one, pdiff_two & pdiff_paire
   )
   .record_plots(res_p2s, "pdiff_two_sum", expect_legend = TRUE)
   testthat::expect_equal(res_p2s$table("es_proportion_difference")$rows[[3L]]$LL, ref_p2s$es_proportion_difference$LL[3L], tolerance = 1e-10)
+  exp_or_p2s <- as.data.frame(statpsych::ci.oddsratio(0.05, f00 = 40, f01 = 20, f10 = 60, f11 = 80))
+  testthat::expect_equal(res_p2s$table("es_odds_ratio")$rows[[1L]]$effect_size, exp_or_p2s$Estimate[1L], tolerance = 1e-12)
+  testthat::expect_equal(res_p2s$table("es_odds_ratio")$rows[[1L]]$LL, exp_or_p2s$LL[1L], tolerance = 1e-12)
+  testthat::expect_equal(res_p2s$table("es_odds_ratio")$rows[[1L]]$UL, exp_or_p2s$UL[1L], tolerance = 1e-12)
 
   # 3. pdiff_paired raw & summary (+ level mismatch callout)
   ref_pp <- esci::estimate_pdiff_paired(data = df, reference_measure = "Outcome Bin", comparison_measure = "Followup Bin")
@@ -710,6 +724,142 @@ testthat::test_that("Layer 1/3: jasp_estimate_pdiff_one, pdiff_two & pdiff_paire
   )
   .record_plots(res_pps, "pdiff_paired_sum", expect_legend = TRUE)
   testthat::expect_equal(res_pps$table("es_proportion_difference")$rows[[3L]]$LL, ref_pps$es_proportion_difference$LL[3L], tolerance = 1e-10)
+})
+
+testthat::test_that("Regression: jasp_estimate_pdiff_two bypasses CRAN esci 1.0.10 Odds Ratio = Risk Ratio bug", {
+  # 1. 3-way scenario `pdiff_two_summary` (18/80 vs 36/80, Standard vs Enhanced)
+  # CRAN esci 1.0.10 passed ns=c(80,80) instead of ns-cases=c(62,44), yielding RR=1.9730 instead of OR=2.7710.
+  res_sum <- jaspNg::jasp_test_run(
+    jaspEsciNg::jasp_estimate_pdiff_two,
+    data    = list(),
+    options = list(
+      switch                   = "from_summary",
+      reference_cases          = 18L,
+      reference_not_cases      = 62L,
+      comparison_cases         = 36L,
+      comparison_not_cases     = 44L,
+      grouping_variable_name   = "Arm",
+      outcome_variable_name    = "Recovery",
+      grouping_variable_level1 = "Standard",
+      grouping_variable_level2 = "Enhanced",
+      case_label               = "Recovered",
+      not_case_label           = "Unchanged",
+      summary_dirty            = TRUE,
+      conf_level               = 0.95,
+      show_details             = TRUE,
+      show_ratio               = TRUE
+    )
+  )
+  .record_plots(res_sum, "pdiff_two_or_reg_sum", expect_legend = TRUE)
+  or_sum <- res_sum$table("es_odds_ratio")$rows[[1L]]
+  exp_sum <- as.data.frame(statpsych::ci.oddsratio(0.05, f00 = 36, f01 = 18, f10 = 44, f11 = 62))
+  exp_sum_2a <- as.data.frame(statpsych::ci.oddsratio(0.10, f00 = 36, f01 = 18, f10 = 44, f11 = 62))
+  testthat::expect_equal(or_sum$effect_size, 2.771029456422715, tolerance = 1e-12)
+  testthat::expect_equal(or_sum$LL, 1.405628713621813, tolerance = 1e-12)
+  testthat::expect_equal(or_sum$UL, 5.462754263590198, tolerance = 1e-12)
+  testthat::expect_equal(or_sum$effect_size, exp_sum$Estimate[1L], tolerance = 1e-12)
+
+  # Verify exact SE, ta_LL, ta_UL on internal estimate object returned by cached step
+  step_sum <- jaspEsciNg:::step_pdiff_two_summary(
+    18L, 80L, 36L, 80L, "Recovery", "Arm", c("Standard", "Enhanced"), "Recovered", "Unchanged", 0.95
+  )$estimate$es_odds_ratio
+  testthat::expect_equal(step_sum$effect_size[1L], exp_sum$Estimate[1L], tolerance = 1e-12)
+  testthat::expect_equal(step_sum$SE[1L], exp_sum$SE[1L], tolerance = 1e-12)
+  testthat::expect_equal(step_sum$LL[1L], exp_sum$LL[1L], tolerance = 1e-12)
+  testthat::expect_equal(step_sum$UL[1L], exp_sum$UL[1L], tolerance = 1e-12)
+  testthat::expect_equal(step_sum$ta_LL[1L], exp_sum_2a$LL[1L], tolerance = 1e-12)
+  testthat::expect_equal(step_sum$ta_UL[1L], exp_sum_2a$UL[1L], tolerance = 1e-12)
+
+  # 2. 3-way scenario `pdiff_two_raw_full_d11`: 9/24 Zebra vs 17/24 Alpha on D11 tricky columns
+  # CRAN esci 1.0.10 reported RR=1.8421 instead of OR=3.8070.
+  df_d11_or <- data.frame(
+    `Group (Arm #1)` = factor(c(rep("Zebra", 24L), rep("Alpha", 24L)), levels = c("Zebra", "Alpha")),
+    `Pass? (Y/N)`    = factor(
+      c(rep("Yes", 9L), rep("No", 15L), rep("Yes", 17L), rep("No", 7L)),
+      levels = c("Yes", "No")
+    ),
+    check.names      = FALSE,
+    stringsAsFactors = FALSE
+  )
+  res_raw_d11 <- jaspNg::jasp_test_run(
+    jaspEsciNg::jasp_estimate_pdiff_two,
+    data    = list(ds = df_d11_or),
+    encoded = TRUE,
+    options = list(
+      switch            = "from_raw",
+      outcome_variable  = list("Pass? (Y/N)"),
+      grouping_variable = "Group (Arm #1)",
+      conf_level        = 0.95,
+      show_details      = TRUE,
+      show_ratio        = TRUE
+    )
+  )
+  .record_plots(res_raw_d11, "pdiff_two_or_reg_d11", expect_legend = TRUE)
+  or_d11 <- res_raw_d11$table("es_odds_ratio")$rows[[1L]]
+  exp_d11 <- as.data.frame(statpsych::ci.oddsratio(0.05, f00 = 17, f01 = 9, f10 = 7, f11 = 15))
+  testthat::expect_equal(or_d11$effect_size, 3.807017543859649, tolerance = 1e-12)
+  testthat::expect_equal(or_d11$LL, 1.174039653093809, tolerance = 1e-12)
+  testthat::expect_equal(or_d11$UL, 12.344883361530805, tolerance = 1e-12)
+  testthat::expect_equal(or_d11$effect_size, exp_d11$Estimate[1L], tolerance = 1e-12)
+
+  # 3. Unequal group sample sizes (10/50 vs 30/100) at 90% CI
+  res_uneq <- jaspNg::jasp_test_run(
+    jaspEsciNg::jasp_estimate_pdiff_two,
+    data    = list(),
+    options = list(
+      switch               = "from_summary",
+      reference_cases      = 10L,
+      reference_not_cases  = 40L,
+      comparison_cases     = 30L,
+      comparison_not_cases = 70L,
+      conf_level           = 0.90,
+      show_ratio           = TRUE,
+      summary_dirty        = TRUE
+    )
+  )
+  .record_plots(res_uneq, "pdiff_two_or_reg_uneq", expect_legend = TRUE)
+  or_uneq <- res_uneq$table("es_odds_ratio")$rows[[1L]]
+  exp_uneq <- as.data.frame(statpsych::ci.oddsratio(0.10, f00 = 30, f01 = 10, f10 = 70, f11 = 40))
+  testthat::expect_equal(or_uneq$effect_size, exp_uneq$Estimate[1L], tolerance = 1e-12)
+  testthat::expect_equal(or_uneq$LL, exp_uneq$LL[1L], tolerance = 1e-12)
+  testthat::expect_equal(or_uneq$UL, exp_uneq$UL[1L], tolerance = 1e-12)
+
+  # 4. Raw data edge case: 3-level non-alphabetical grouping, 3-level outcome, NAs, count_NA = FALSE vs TRUE
+  df_edge <- data.frame(
+    grp = factor(c(rep("Zebra", 10L), rep("Alpha", 12L), rep("Mid", 8L), NA, NA), levels = c("Zebra", "Alpha", "Mid")),
+    out = factor(
+      c(
+        "Yes", "Yes", "Yes", "No", "No", "Maybe", "No", "No", NA, NA,
+        "Yes", "Yes", "Yes", "Yes", "Yes", "Yes", "Yes", "No", "No", "Maybe", NA, "No",
+        "Yes", "No", "No", "No", "No", "Maybe", "Maybe", "No",
+        "Yes", "No"
+      ),
+      levels = c("Yes", "No", "Maybe")
+    )
+  )
+  # count_NA = FALSE -> Zebra: 3/8 (not=5), Alpha: 7/11 (not=4)
+  res_e_f <- jaspNg::jasp_test_run(
+    jaspEsciNg::jasp_estimate_pdiff_two,
+    data    = list(ds = df_edge),
+    encoded = TRUE,
+    options = list(switch = "from_raw", outcome_variable = list("out"), grouping_variable = "grp", count_NA = FALSE, show_ratio = TRUE)
+  )
+  exp_e_f <- as.data.frame(statpsych::ci.oddsratio(0.05, f00 = 7, f01 = 3, f10 = 4, f11 = 5))
+  testthat::expect_equal(res_e_f$table("es_odds_ratio")$rows[[1L]]$effect_size, exp_e_f$Estimate[1L], tolerance = 1e-12)
+  testthat::expect_equal(res_e_f$table("es_odds_ratio")$rows[[1L]]$LL, exp_e_f$LL[1L], tolerance = 1e-12)
+  testthat::expect_equal(res_e_f$table("es_odds_ratio")$rows[[1L]]$UL, exp_e_f$UL[1L], tolerance = 1e-12)
+
+  # count_NA = TRUE -> Zebra: 3/10 (not=7), Alpha: 7/12 (not=5)
+  res_e_t <- jaspNg::jasp_test_run(
+    jaspEsciNg::jasp_estimate_pdiff_two,
+    data    = list(ds = df_edge),
+    encoded = TRUE,
+    options = list(switch = "from_raw", outcome_variable = list("out"), grouping_variable = "grp", count_NA = TRUE, show_ratio = TRUE)
+  )
+  exp_e_t <- as.data.frame(statpsych::ci.oddsratio(0.05, f00 = 7, f01 = 3, f10 = 5, f11 = 7))
+  testthat::expect_equal(res_e_t$table("es_odds_ratio")$rows[[1L]]$effect_size, exp_e_t$Estimate[1L], tolerance = 1e-12)
+  testthat::expect_equal(res_e_t$table("es_odds_ratio")$rows[[1L]]$LL, exp_e_t$LL[1L], tolerance = 1e-12)
+  testthat::expect_equal(res_e_t$table("es_odds_ratio")$rows[[1L]]$UL, exp_e_t$UL[1L], tolerance = 1e-12)
 })
 
 testthat::test_that("Layer 1/3: All 5 Meta-Analysis analyses parity vs esci::meta_* + D11 + moderator + forest plots", {

@@ -204,6 +204,38 @@ jasp_estimate_pdiff_one <- jaspNg::jasp_analysis(
 # 2. jasp_estimate_pdiff_two
 # ==============================================================================
 
+# Work around upstream CRAN `esci` 1.0.10 bug in `estimate_pdiff_ind_contrast.base()`,
+# which passes total `ns` instead of non-case counts `ns - cases` to
+# `statpsych::ci.oddsratio()`, reporting a Risk Ratio instead of an Odds Ratio.
+.fix_pdiff_two_odds_ratio <- function(est, ref_cases, ref_n, comp_cases, comp_n, conf_level) {
+  if (is.null(est) || is.null(est$es_odds_ratio) ||
+      !is.data.frame(est$es_odds_ratio) || nrow(est$es_odds_ratio) == 0L) {
+    return(est)
+  }
+  f00 <- as.numeric(comp_cases)[1L]
+  f01 <- as.numeric(ref_cases)[1L]
+  f10 <- as.numeric(comp_n - comp_cases)[1L]
+  f11 <- as.numeric(ref_n - ref_cases)[1L]
+  alpha <- 1.0 - as.numeric(conf_level)[1L]
+
+  res <- as.data.frame(statpsych::ci.oddsratio(
+    alpha = alpha,
+    f00 = f00, f01 = f01, f10 = f10, f11 = f11
+  ))
+  res_2a <- as.data.frame(statpsych::ci.oddsratio(
+    alpha = alpha * 2.0,
+    f00 = f00, f01 = f01, f10 = f10, f11 = f11
+  ))
+
+  est$es_odds_ratio$effect_size[1L] <- as.numeric(res$Estimate)[1L]
+  est$es_odds_ratio$SE[1L]          <- as.numeric(res$SE)[1L]
+  est$es_odds_ratio$LL[1L]          <- as.numeric(res$LL)[1L]
+  est$es_odds_ratio$UL[1L]          <- as.numeric(res$UL)[1L]
+  est$es_odds_ratio$ta_LL[1L]       <- as.numeric(res_2a$LL)[1L]
+  est$es_odds_ratio$ta_UL[1L]       <- as.numeric(res_2a$UL)[1L]
+  est
+}
+
 step_pdiff_two_raw <- jaspNg::jasp_step(cache = "auto") %jasp% function(view, ov, grp, conf_level, count_na) {
   prep <- .prepare_safe_df(view, fac_cols = c(ov, grp), include_row_id = FALSE)
   s_ov <- unname(prep$alias_map$to_safe[[ov]])
@@ -216,6 +248,27 @@ step_pdiff_two_raw <- jaspNg::jasp_step(cache = "auto") %jasp% function(view, ov
     list(data = prep$df[, c(s_ov, s_g), drop = FALSE], outcome_variable = s_ov, grouping_variable = s_g, conf_level = conf_level, count_NA = count_na),
     context = "ESCI Two-Group Proportions"
   )
+
+  ov_df <- est$overview
+  if (!is.null(ov_df) && is.data.frame(ov_df) && nrow(ov_df) > 0L) {
+    no_miss <- ov_df[rownames(ov_df) != "missing", , drop = FALSE]
+    case_lvl <- prep$fac_levels[[ov]][1L]
+    grp_lvls <- prep$fac_levels[[grp]][1:2]
+    jc <- no_miss[as.character(no_miss$outcome_variable_level) == case_lvl, , drop = FALSE]
+    ref_row  <- jc[as.character(jc$grouping_variable_level) == grp_lvls[1L], , drop = FALSE]
+    comp_row <- jc[as.character(jc$grouping_variable_level) == grp_lvls[2L], , drop = FALSE]
+    if (nrow(ref_row) >= 1L && nrow(comp_row) >= 1L) {
+      est <- .fix_pdiff_two_odds_ratio(
+        est,
+        ref_cases  = ref_row$cases[1L],
+        ref_n      = ref_row$n[1L],
+        comp_cases = comp_row$cases[1L],
+        comp_n     = comp_row$n[1L],
+        conf_level = conf_level
+      )
+    }
+  }
+
   list(estimate = .strip_esci_for_cas(est), grp_levels = prep$fac_levels[[grp]], alias_map = prep$alias_map)
 }
 
@@ -230,6 +283,14 @@ step_pdiff_two_summary <- jaspNg::jasp_step(cache = "auto") %jasp% function(ref_
       case_label = case_lbl, not_case_label = not_case_lbl, conf_level = conf_level
     ),
     context = "ESCI Two-Group Proportions (summary)"
+  )
+  est <- .fix_pdiff_two_odds_ratio(
+    est,
+    ref_cases  = ref_c,
+    ref_n      = ref_n,
+    comp_cases = comp_c,
+    comp_n     = comp_n,
+    conf_level = conf_level
   )
   list(estimate = .strip_esci_for_cas(est))
 }

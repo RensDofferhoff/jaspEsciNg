@@ -15,6 +15,7 @@ Imports:
     jaspGraphsNg,
     jaspNg,
     jaspStatsNg,
+    statpsych,
     stats
 Suggests:
     jsonlite,
