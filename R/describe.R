@@ -79,7 +79,9 @@ jasp_describe <- jaspNg::jasp_analysis(
 
   .emit_df_table(report, "overviewTable", "Overview", cols, ov_df, footnotes = fit$props_msg)
 
-  hist_res <- .plot_describe_histogram(fit$values, var_label, opts)
+  m_ci <- if (all(c("mean_LL", "mean_UL") %in% names(ov_df))) c(ov_df$mean_LL[1L], ov_df$mean_UL[1L]) else NULL
+  mdn_ci <- if (all(c("median_LL", "median_UL") %in% names(ov_df))) c(ov_df$median_LL[1L], ov_df$median_UL[1L]) else NULL
+  hist_res <- .plot_describe_histogram(fit$values, var_label, opts, mean_ci = m_ci, median_ci = mdn_ci)
   if (!is.null(hist_res)) {
     report$plot("histogram", "Histogram", hist_res$spec)
     dot_spec <- .plot_describe_dotplot(fit$values, fit$row_ids, var_label, hist_res$x_dom, opts)
