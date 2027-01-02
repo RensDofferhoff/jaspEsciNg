@@ -1121,6 +1121,70 @@ testthat::test_that("Layer 2: jasp_local_disk_cas warm hits when toggling displa
   testthat::expect_gte(mt2$stats$hits, 1L)
 })
 
+testthat::test_that("Regression: 2x2 interaction plot renders simple effects + tightly-scaled Difference of Differences (D11 mixed & between)", {
+  set.seed(603)
+  n_g <- 24L
+  pre_z  <- stats::rnorm(n_g, 24.0, 3.5)
+  post_z <- pre_z + stats::rnorm(n_g, 1.2, 2.0)
+  pre_a  <- stats::rnorm(n_g, 36.0, 4.0)
+  post_a <- pre_a + stats::rnorm(n_g, 6.3, 2.5)
+  df_d11 <- data.frame(
+    `Group (Arm #1)` = factor(c(rep("Zebra", n_g), rep("Alpha", n_g)), levels = c("Zebra", "Alpha")),
+    `Score μ (Pre)`  = c(pre_z, pre_a),
+    `Score μ [Post]` = c(post_z, post_a),
+    check.names      = FALSE,
+    stringsAsFactors = FALSE
+  )
+
+  res <- jaspNg::jasp_test_run(
+    jaspEsciNg::jasp_estimate_mdiff_2x2,
+    data    = list(ds = df_d11),
+    encoded = TRUE,
+    options = list(
+      design                  = "mixed",
+      outcome_variable_level1 = "Score μ (Pre)",
+      outcome_variable_level2 = "Score μ [Post]",
+      grouping_variable       = "Group (Arm #1)",
+      repeated_measures_name  = "Session",
+      outcome_variable_name   = "Performance",
+      conf_level              = 0.95,
+      evaluate_hypotheses     = TRUE,
+      null_boundary           = 0.0
+    )
+  )
+  .record_plots(res, "mdiff_2x2_mixed_d11_reg", expect_legend = TRUE)
+
+  int_spec <- res$node("interaction")$spec
+  left_layers  <- unclass(int_spec$hconcat[[1L]]$layer)
+  right_layers <- unclass(int_spec$hconcat[[2L]]$layer)
+
+  # Left panel must plot the 2 simple-effect estimates (not the 4 raw cells / raw dots)
+  left_marks <- vapply(left_layers, function(ly) ly$mark$type, character(1L))
+  testthat::expect_false("circle" %in% left_marks)
+  pt_lyr <- Filter(function(ly) identical(ly$mark$type, "point"), left_layers)[[1L]]
+  pt_df <- as.data.frame(pt_lyr$data$values, stringsAsFactors = FALSE)
+  testthat::expect_equal(nrow(pt_df), 2L)
+  testthat::expect_identical(as.character(pt_df$group), c("Zebra", "Alpha"))
+  # Left y-domain tightly frames the simple effects (~0..10), not raw 15..55 Performance scale
+  y_dom_left <- as.numeric(pt_lyr$encoding$y$scale$domain)
+  testthat::expect_lt(y_dom_left[2L], 15.0)
+  testthat::expect_identical(pt_lyr$encoding$y$axis$title, "Simple Effect (Score \u03bc [Post] \u2012 Score \u03bc (Pre))")
+  testthat::expect_identical(pt_lyr$encoding$x$axis$title, "Group (Arm #1)")
+
+  # Reference horizontal guidelines match the two plotted simple-effect estimates exactly
+  guide_lyr <- left_layers[[1L]]
+  guide_ys <- sort(as.numeric(guide_lyr$data$values$yg))
+  pt_ys    <- sort(as.numeric(pt_df$est))
+  testthat::expect_equal(guide_ys, pt_ys, tolerance = 1e-10)
+
+  # Right panel Difference of Differences axis is tightly scaled (span < 20, not squashed 0..50)
+  rpt_lyr <- Filter(function(ly) identical(ly$mark$type, "point"), right_layers)[[1L]]
+  y_dom_right <- as.numeric(rpt_lyr$encoding$y$scale$domain)
+  testthat::expect_lt(diff(y_dom_right), 20.0)
+  testthat::expect_identical(rpt_lyr$encoding$y$axis$title, "Difference of Differences")
+  testthat::expect_gte(as.numeric(rpt_lyr$encoding$x$axis$labelLimit), 240)
+})
+
 # ==============================================================================
 # LAYER 3 (FINAL GATE) — Strict Node vega-lite@6.5.0 + vega.parse() + Zero Rplots.pdf
 # ==============================================================================

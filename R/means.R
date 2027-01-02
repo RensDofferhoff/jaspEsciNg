@@ -1003,6 +1003,14 @@ jasp_estimate_mdiff_2x2 <- jaspNg::jasp_analysis(
 
   ov_df$cell_label <- paste0(as.character(ov_df$grouping_variable_A_level), " - ", as.character(ov_df$grouping_variable_B_level))
   groups_info <- .groups_info_from_overview(ov_df, "cell_label", is_mean = is_mean)
+  a_lvls <- unique(as.character(ov_df$grouping_variable_A_level))
+  b_lvls <- unique(as.character(ov_df$grouping_variable_B_level))
+  se_y_title <- if (length(b_lvls) >= 2L) {
+    cand <- sprintf("Simple Effect (%s \u2012 %s)", b_lvls[2L], b_lvls[1L])
+    if (nchar(cand) <= 52L) cand else sprintf("Simple Effect (%s)", B_name)
+  } else {
+    sprintf("Simple Effect (%s)", B_name)
+  }
 
   sd_div <- if (is_mean && !is.null(smd_df) && nrow(smd_df) >= 1L) smd_df$denominator[1L] else NULL
   he_b <- .resolve_he_bounds(opts, sd_div)
@@ -1016,10 +1024,42 @@ jasp_estimate_mdiff_2x2 <- jaspNg::jasp_analysis(
     if (is.null(sub_est) || is.null(sub_est[[diff_key]])) next
     sub_d <- .decode_df_aliases(sub_est[[diff_key]], am, data)
     diff_info <- .diff_info_from_df(sub_d, opts, simple_label = pd$diff_lbl, include_se = TRUE, include_df = is_mean)
+    if (identical(pd$key, "interaction")) {
+      ref_row  <- sub_d[sub_d$type == "Reference",  , drop = FALSE][1L, , drop = FALSE]
+      comp_row <- sub_d[sub_d$type == "Comparison", , drop = FALSE][1L, , drop = FALSE]
+      p_groups <- list(
+        list(
+          label = if (length(a_lvls) >= 1L) a_lvls[1L] else as.character(ref_row$effect),
+          est   = ref_row$effect_size,
+          ll    = ref_row$LL,
+          ul    = ref_row$UL,
+          se    = if ("SE" %in% names(ref_row)) ref_row$SE else NULL,
+          df    = if (is_mean && "df" %in% names(ref_row)) ref_row$df else NULL
+        ),
+        list(
+          label = if (length(a_lvls) >= 2L) a_lvls[2L] else as.character(comp_row$effect),
+          est   = comp_row$effect_size,
+          ll    = comp_row$LL,
+          ul    = comp_row$UL,
+          se    = if ("SE" %in% names(comp_row)) comp_row$SE else NULL,
+          df    = if (is_mean && "df" %in% names(comp_row)) comp_row$df else NULL
+        )
+      )
+      p_raw        <- NULL
+      p_y_title    <- se_y_title
+      p_x_title    <- A_name
+      p_diff_title <- "Difference of Differences"
+    } else {
+      p_groups     <- groups_info
+      p_raw        <- raw_pts
+      p_y_title    <- ov_name
+      p_x_title    <- paste0(A_name, " \u00d7 ", B_name)
+      p_diff_title <- if (is_mean) "Mean Difference" else "Median Difference"
+    }
     spec <- .plot_estimation_diff(
-      groups_info, diff_info, opts,
-      raw_points = raw_pts, y_title = ov_name, x_title = paste0(A_name, " \u00d7 ", B_name),
-      diff_title = if (is_mean) "Mean Difference" else "Median Difference",
+      p_groups, diff_info, opts,
+      raw_points = p_raw, y_title = p_y_title, x_title = p_x_title,
+      diff_title = p_diff_title,
       rope = he_b$rope, null_value = he_b$null_value, sd_divisor = sd_div,
       error_layout_override = if (!is_mean) "none" else NULL
     )

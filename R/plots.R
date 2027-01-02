@@ -22,17 +22,19 @@
 }
 
 .vl_axis_obj <- function(title, tick_count = NULL, orient = NULL,
-                         values = NULL, label_expr = NULL, grid = NULL) {
+                         values = NULL, label_expr = NULL, grid = NULL,
+                         label_limit = NULL) {
   tc <- if (!is.null(tick_count) && is.finite(tick_count) && tick_count >= 2) {
     as.integer(round(tick_count))
   } else NULL
   jaspGraphsNg::vl_axis(
-    title     = title,
-    values    = values,
-    labelExpr = label_expr,
-    grid      = grid,
-    orient    = orient,
-    tickCount = tc
+    title      = title,
+    values     = values,
+    labelExpr  = label_expr,
+    grid       = grid,
+    orient     = orient,
+    tickCount  = tc,
+    labelLimit = label_limit
   )
 }
 
@@ -626,7 +628,7 @@
   d_dom <- (y_dom - ref_baseline) / scale_f
   dx_dom <- c(-0.6, 0.7)
   diff_lbl <- as.character(diff_info$label %||% "Difference")
-  dx_axis <- .vl_axis_obj("", values = 0L, label_expr = jaspGraphsNg::jg_build_label_expr(diff_lbl))
+  dx_axis <- .vl_axis_obj("", values = 0L, label_expr = jaspGraphsNg::jg_build_label_expr(diff_lbl), label_limit = 240L)
   dy_axis <- .vl_axis_obj(eff_diff_title, tick_count = db_cnt, orient = "right")
   dx_scale <- jaspGraphsNg::vl_scale(domain = dx_dom)
   dy_scale <- jaspGraphsNg::vl_scale(domain = d_dom)
